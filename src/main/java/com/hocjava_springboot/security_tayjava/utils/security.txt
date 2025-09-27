@@ -1,0 +1,6 @@
+- Nhiệm vụ của spring security để bảo vệ hệ thống của chúng ta. Khi chúng ta
+xac thuc xong rồi thì mới có khả năng xác thực API.
+- Việc tích hợp JWT đòi hỏi chúng ta phải xác thực (Đăng nhập) rồi mới được phép
+truy cập hệ thống .
+
+-

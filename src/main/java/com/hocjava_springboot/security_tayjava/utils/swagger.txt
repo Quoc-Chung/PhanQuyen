@@ -1,0 +1,83 @@
+https://chatgpt.com/c/68a7757f-cb7c-8331-ae50-3baa74bd88f0
+
+1. Thêm dependency Swagger (Springdoc OpenAPI)
+
+Với Spring Boot 3+ bạn dùng thư viện springdoc-openapi
+
+
+<!-- pom.xml -->
+<dependency>
+  <groupId>org.springdoc</groupId>
+  <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+  <version>2.5.0</version>
+</dependency>
+
+2. Chạy dự án và mở Swagger UI
+
+Mặc định Springdoc sẽ expose:
+
+OpenAPI JSON: http://localhost:8080/v3/api-docs
+
+Swagger UI: http://localhost:8080/swagger-ui.html hoặc http://localhost:8080/swagger-ui/index.html
+
+3. Annotate API với @Operation
+
+Ví dụ API xoá user của bạn:
+
+@RestController
+@RequestMapping("/api/users")
+@Tag(name = "User Management", description = "APIs for managing users")
+public class UserController {
+
+    @Operation(
+        summary = "Delete user permanently",
+        description = "Send a request via this API to delete user permanently"
+    )
+    @DeleteMapping("/{id}")
+    public ResponseEntity<String> deleteUser(@PathVariable Long id) {
+        // code delete user
+        return ResponseEntity.ok("User deleted with id: " + id);
+    }
+}
+
+@Tag(name = "User Management", description = "APIs for managing users")
+@Operation(
+        summary = "Delete user permanently",
+        description = "Send a request via this API to delete user permanently"
+)
+
+openapi:
+  service:
+    api-docs: api-service
+    serverUrl: http://localhost:${server.port}
+    serverName: Server Dev
+    title: API Document
+    version: 1.0.0
+
+
+@Configuration
+@Profile("!prod")
+public class OpenAPIConfig {
+
+    @Bean
+    public GroupedOpenApi publicApi(@Value("${openapi.service.api-docs}") String apiDocs) {
+        return GroupedOpenApi.builder()
+                .group(apiDocs) // /v3/api-docs/api-service
+                .packagesToScan("vn.tayjava.controller")
+                .build();
+    }
+
+    @Bean
+    public OpenAPI openAPI(
+            @Value("${openapi.service.title}") String title,
+            @Value("${openapi.service.version}") String version,
+            @Value("${openapi.service.serverUrl}") String serverUrl,
+            @Value("${openapi.service.serverName}") String serverName) {
+        return new OpenAPI()
+                .servers(List.of(new Server().url(serverUrl).description(serverName)))
+                .info(new Info().title(title)
+                        .description("API documents")
+                        .version(version)
+                        .license(new License().name("Apache 2.0").url("https://springdoc.org")));
+    }
+}

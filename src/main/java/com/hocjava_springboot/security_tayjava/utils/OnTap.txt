@@ -1,0 +1,149 @@
+- Thêm, Xóa , Sửa trong Spring JPA:
+
+    // Thêm mới
+    public User createUser(User user) {
+        return userRepository.save(user);
+    }
+
+
+    // Cập nhật (nếu id tồn tại thì save sẽ update)
+    public User updateUser(Long id, User newUser) {
+        return userRepository.findById(id)
+                .map(user -> {
+                    user.setUsername(newUser.getUsername());
+                    user.setEmail(newUser.getEmail());
+                    return userRepository.save(user);
+                })
+                .orElseThrow(() -> new RuntimeException("User not found"));
+    }
+
+
+    // Xoá theo id
+    public void deleteUser(Long id) {
+        userRepository.deleteById(id);
+    }
+
+
+    // Lấy 1 user
+    public User getUser(Long id) {
+        return userRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+    }
+
+
+    // Lấy tất cả
+    public List<User> getAllUsers() {
+        return userRepository.findAll();
+    }
+}
+======================================================================================
+
+ROLE BASE ACCESS CONTROLLER: Mô hình phân quyền dựa trên vai trò
+
+ACCESS CONTROLLER LIST
+
+- Xác thực thành công  : 200 OK
+- Sai đường dẫn, sai data request : BAD REQUEST  400
+- Chưa được xác thực : 401 Unauthorized
+- Không có quyền truy cập : 403 ForBidden
+
+=======================================================================================
+HttpServletRequest :  đại diện cho request HTTP từ client gửi lên server
+                      Mỗi khi browser/ mobile app /API client gửi 1 request (GET/POST/PUT/DELETE) ,
+Serverlet container sẽ tạo ra một 1 object HttpServerletRequest dể đóng gói toàn bộ thông tin
+request (header, parameter, body, ....)
+                      Trong Spring MVC , bạn có thể inject trực tiếp HtttpServerletRequest vào
+                      container để lấy thông tin người dùng.
+
+
+
+Thông tin request cơ bản:
+      getMethod() → "GET", "POST", …
+      getRequestURI() → /api/products/123
+      getContextPath() → /myapp
+      getQueryString() → id=5&sort=asc
+
+Tham số request (query params / form data):
+      getParameter("username") → "chungtu"
+
+Header:
+      getHeader("User-Agent") → thông tin trình duyệt
+      getHeader("Authorization") → token JWT chẳng hạn
+
+Body (InputStream):
+      getReader() hoặc getInputStream() để đọc raw body JSON/XML.
+
+Cookie & Session:
+      getCookies()
+      getSession()
+==========================================================================================
+
+- Mối quan hệ :
+
+User
+      @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
+      private Set<UserHasRole> userRoles = new HashSet<>();
+
+
+Role
+      @OneToMany(mappedBy = "role", cascade = CascadeType.ALL, orphanRemoval = true)
+      private Set<RoleHasPermission> rolePermissions = new HashSet<>();
+
+      /* N-N với User qua UserHasRole */
+      @OneToMany(mappedBy = "role", cascade = CascadeType.ALL, orphanRemoval = true)
+      private Set<UserHasRole> userRoles = new HashSet<>();
+
+UserHasRole
+      public class UserHasRole extends AbstractEntity<Long> {
+
+        @ManyToOne
+        @JoinColumn(name = "user_id")
+        private User user;
+
+        @ManyToOne
+        @JoinColumn(name = "role_id")
+        private Role role;
+      }
+
+
+Permisson
+       @OneToMany(mappedBy = "permission", cascade = CascadeType.ALL, orphanRemoval = true)
+       private Set<RoleHasPermission> rolePermissions = new HashSet<>();
+
+RoleHasPermission
+       @ManyToOne
+       @JoinColumn(name = "role_id")
+       private Role role;
+
+       @ManyToOne
+       @JoinColumn(name = "permission_id")
+       private Permission permission;
+
+  @Override
+  public Collection<? extends GrantedAuthority> getAuthorities() {
+
+    Set<GrantedAuthority> authorities = new HashSet<>();
+    userRoles.forEach(userRole -> {
+      Role role = userRole.getRole();
+      role.getRolePermissions().forEach(rp -> {
+        authorities.add((GrantedAuthority) () -> rp.getPermission().getName());
+      });
+    });
+    return authorities;
+  }
+
+- Hàm getAuthorities() bạn viết hiện tại không trả về vai trò (Role), mà trả về quyền (Permission).
+====================================================================================================
+
+   final String refreshToken = request.getHeader(REFERER);
+
++  Khi bạn lấy giá trị tu header của HTTP request với key là REFERER (tức là HttpHeaders.REFERER).
+
++ Trong HTTP, header Referer (viết đúng chuẩn là "Referer", do lỗi chính tả lịch sử, không phải "Referrer")
+thường dùng để chỉ địa chỉ URL của trang web trước đó nơi người dùng bấm link hoặc submit form để tới request hiện tại. Ví dụ: nếu bạn đang ở
+
+
+
+
+
+

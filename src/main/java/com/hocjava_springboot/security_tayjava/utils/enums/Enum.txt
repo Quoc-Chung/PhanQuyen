@@ -1,0 +1,23 @@
+- Tạo một enum trong JAVA, định nghĩa 3 loại user:
+  + OWNER
+  + ADMIN
+  + USER
+
+
+  public enum UserType {
+    @JsonProperty("owner")
+    OWNER,
+    @JsonProperty("admin")
+    ADMIN,
+    @JsonProperty("user")
+    USER;
+  }
+
+
+  @Enumerated(EnumType.STRING)
+  @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+  @Column(name = "type")
+  private UserType type;
+
+- Linkk github như sau:
+https://github.com/luongquoctay87/tayjava-sample-code/blob/api-security-4.5/src/main/java/vn/tayjava/model/Group.java

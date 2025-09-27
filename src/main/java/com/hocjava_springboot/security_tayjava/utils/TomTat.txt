@@ -1,0 +1,150 @@
+User – Role: N-N qua UserHasRole.
+
+Role – Permission: N-N qua RoleHasPermission.
+
+User – Group: N-N qua GroupHasUser.
+
+Group – Role: 1-1 (mỗi Group gắn với 1 Role).
+
+User – Address: 1-N.
+
+    @Setter
+    @Getter
+    @Entity
+    @Builder
+    @AllArgsConstructor
+    @NoArgsConstructor
+    @Table(name = "tbl_token")
+    public class Token extends AbstractEntity<Integer> {
+
+        @Column(name = "username", unique = true)
+        private String username;
+
+        @Column(name = "access_token")
+        private String accessToken;
+
+        @Column(name = "refresh_token")
+        private String refreshToken;
+
+    }
+
+
+
+
+    @PostMapping("/access")
+    public ResponseEntity<TokenResponse> login(@RequestBody SignInRequest request) {
+        return new ResponseEntity<>(authenticationService.authenticate(request), OK);
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<TokenResponse> refresh(HttpServletRequest request) {
+        return new ResponseEntity<>(authenticationService.refreshToken(request), OK);
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<String> logout(HttpServletRequest request) {
+        return new ResponseEntity<>(authenticationService.logout(request), OK);
+    }
+
+    public interface JwtService {
+
+        String generateToken(UserDetails user);
+
+        String generateRefreshToken(UserDetails user);
+
+        String extractUsername(String token, TokenType type);
+
+        boolean isValid(String token, TokenType type, UserDetails user);
+    }
+
+
+    @Slf4j
+    @Service
+    @RequiredArgsConstructor
+    public class AuthenticationService {
+
+        private final AuthenticationManager authenticationManager;
+        private final TokenService tokenService;
+        private final UserService userService;
+        private final JwtService jwtService;
+
+        public TokenResponse authenticate(SignInRequest signInRequest) {
+            log.info("---------- authenticate ----------");
+
+            var user = userService.getByUsername(signInRequest.getUsername());
+
+            List<String> roles = userService.findAllRolesByUserId(user.getId());
+            List<SimpleGrantedAuthority> authorities = roles.stream().map(SimpleGrantedAuthority::new).toList();
+
+            authenticationManager.authenticate(new UsernamePasswordAuthenticationToken(signInRequest.getUsername(), signInRequest.getPassword(), authorities));
+
+            // create new access token
+            String accessToken = jwtService.generateToken(user);
+
+            // create new refresh token
+            String refreshToken = jwtService.generateRefreshToken(user);
+
+            // save token to db
+            tokenService.save(Token.builder().username(user.getUsername()).accessToken(accessToken).refreshToken(refreshToken).build());
+
+            return TokenResponse.builder()
+                    .accessToken(accessToken)
+                    .refreshToken(refreshToken)
+                    .userId(user.getId())
+                    .build();
+        }
+
+        /**
+         * Refresh token
+         *
+         * @param request
+         * @return
+         */
+        public TokenResponse refreshToken(HttpServletRequest request) {
+            log.info("---------- refreshToken ----------");
+
+            final String refreshToken = request.getHeader(REFERER);
+            if (StringUtils.isBlank(refreshToken)) {
+                throw new InvalidDataException("Token must be not blank");
+            }
+            final String userName = jwtService.extractUsername(refreshToken, REFRESH_TOKEN);
+            var user = userService.getByUsername(userName);
+            if (!jwtService.isValid(refreshToken, REFRESH_TOKEN, user)) {
+                throw new InvalidDataException("Not allow access with this token");
+            }
+
+            // create new access token
+            String accessToken = jwtService.generateToken(user);
+
+            // save token to db
+            tokenService.save(Token.builder().username(user.getUsername()).accessToken(accessToken).refreshToken(refreshToken).build());
+
+            return TokenResponse.builder()
+                    .accessToken(accessToken)
+                    .refreshToken(refreshToken)
+                    .userId(user.getId())
+                    .build();
+        }
+
+        /**
+         * Logout
+         *
+         * @param request
+         * @return
+         */
+        public String logout(HttpServletRequest request) {
+            log.info("---------- logout ----------");
+
+            final String token = request.getHeader(REFERER);
+            if (StringUtils.isBlank(token)) {
+                throw new InvalidDataException("Token must be not blank");
+            }
+
+            final String userName = jwtService.extractUsername(token, ACCESS_TOKEN);
+            tokenService.delete(userName);
+
+            return "Deleted!";
+        }
+    }
+
+
